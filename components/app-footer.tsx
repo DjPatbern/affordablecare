@@ -50,7 +50,7 @@ export function AppFooter() {
             <ul className="mt-4 space-y-3 text-sm text-muted">
               <li>
                 <Link
-                  href="/login"
+                  href="/provider/sign-in"
                   className="hover:text-forest-700 hover:underline"
                 >
                   Provider sign in

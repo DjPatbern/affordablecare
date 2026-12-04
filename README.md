@@ -35,10 +35,12 @@ Deploy with Vercel using `npm run build`, which generates Prisma Client before b
 
 Open **Find care**, select a service with an available slot, and create or sign in to a patient account. Book the slot, then open **Appointments** to verify the booking and try rescheduling or cancelling. Use the seeded preview for this walkthrough.
 
+For the provider walkthrough, open **Provider sign in** and create a provider account. From the clinic dashboard, add a clinic, publish its draft, and publish a service. Add a future slot, then open **Manage open slot** to change its time or remove it from booking. Existing reservations stay on their original slots.
+
 ## Known gaps
 
 - Password recovery needs an email delivery service and reset-token workflow.
-- Provider accounts and clinic memberships are provisioned by an administrator.
+- Providers can publish their own clinic listings. Clinic identity verification and invitations for additional staff are separate onboarding improvements.
 
 **Planning Documents:**
 

@@ -11,11 +11,51 @@ export async function manageClinic(_previous: string, form: FormData) {
   if (user?.role !== "PROVIDER") return "Provider access is required.";
   const field = (name: string) => String(form.get(name) ?? "").trim();
   const clinicId = field("clinicId");
-  if (!uuid.test(clinicId)) return "Choose a clinic.";
   const access = { memberships: { some: { userId: user.id } } };
   const operation = field("operation");
+  if (operation !== "clinic-create" && !uuid.test(clinicId))
+    return "Choose a clinic.";
   try {
-    if (operation === "service") {
+    if (operation === "clinic-create") {
+      const name = field("name");
+      const addressLine1 = field("address");
+      const city = field("city");
+      const country = field("country");
+      const timezone = field("timezone");
+      const description = field("description");
+      if (
+        [name, addressLine1, city, country, timezone].some(
+          (value) => !value || value.length > 150,
+        ) ||
+        description.length > 2000
+      )
+        return "Enter the clinic name, address, city, country, and time zone.";
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: timezone });
+      } catch {
+        return "Use an IANA time zone such as Africa/Lagos.";
+      }
+      if (!/^(?:UTC|[A-Za-z_]+\/[A-Za-z0-9_+\-/]+)$/.test(timezone))
+        return "Use an IANA time zone such as Africa/Lagos.";
+      await prisma.clinic.create({
+        data: {
+          name,
+          addressLine1,
+          city,
+          country,
+          timezone,
+          description: description || null,
+          slug: crypto.randomUUID(),
+          memberships: { create: { userId: user.id } },
+        },
+      });
+    } else if (operation === "clinic-publish") {
+      const updated = await prisma.clinic.updateMany({
+        where: { id: clinicId, status: "DRAFT", ...access },
+        data: { status: "PUBLISHED" },
+      });
+      if (!updated.count) return "Choose a draft clinic you manage.";
+    } else if (operation === "service") {
       const name = field("name");
       const category = field("category");
       const description = field("description");
@@ -70,34 +110,68 @@ export async function manageClinic(_previous: string, form: FormData) {
           data: { ...data, clinicId, slug: crypto.randomUUID() },
         });
       }
-    } else if (operation === "slot") {
+    } else if (["slot", "slot-edit", "slot-remove"].includes(operation)) {
       const serviceId = field("serviceId");
+      const slotId = field("slotId");
+      if (!uuid.test(serviceId) || (operation !== "slot" && !uuid.test(slotId)))
+        return "Choose a service and an eligible slot.";
       const rawStart = field("startsAt");
       const startsAt = new Date(rawStart);
       if (
-        !uuid.test(serviceId) ||
-        !/(?:Z|[+-]\d\d:\d\d)$/i.test(rawStart) ||
-        !Number.isFinite(+startsAt) ||
-        +startsAt <= Date.now()
+        operation !== "slot-remove" &&
+        (!/(?:Z|[+-]\d\d:\d\d)$/i.test(rawStart) ||
+          !Number.isFinite(+startsAt) ||
+          +startsAt <= Date.now())
       )
         return "Enter a future time with a UTC offset.";
-      const created = await prisma.$transaction(
+      const saved = await prisma.$transaction(
         async (tx) => {
           const service = await tx.service.findFirst({
             where: { id: serviceId, clinicId, clinic: access },
             select: { durationMinutes: true },
           });
           if (!service) return false;
-          const endsAt = new Date(+startsAt + service.durationMinutes * 60_000);
+          const currentSlot = {
+            id: slotId,
+            serviceId,
+            status: "OPEN" as const,
+            startsAt: { gt: new Date() },
+          };
+          if (operation === "slot-remove") {
+            const removed = await tx.availabilitySlot.updateMany({
+              where: currentSlot,
+              data: { status: "BLOCKED" },
+            });
+            return removed.count === 1;
+          }
+          const existingSlot =
+            operation === "slot-edit"
+              ? await tx.availabilitySlot.findFirst({ where: currentSlot })
+              : null;
+          if (operation === "slot-edit" && !existingSlot) return false;
+          const duration = existingSlot
+            ? +existingSlot.endsAt - +existingSlot.startsAt
+            : service.durationMinutes * 60_000;
+          const endsAt = new Date(+startsAt + duration);
           const overlap = await tx.availabilitySlot.findFirst({
             where: {
               serviceId,
+              status: { not: "BLOCKED" },
+              ...(existingSlot ? { id: { not: existingSlot.id } } : {}),
               startsAt: { lt: endsAt },
               endsAt: { gt: startsAt },
             },
             select: { id: true },
           });
           if (overlap) return false;
+          // Keep the old time for appointment history and reject stale bookings.
+          if (existingSlot) {
+            const replaced = await tx.availabilitySlot.updateMany({
+              where: currentSlot,
+              data: { status: "BLOCKED" },
+            });
+            if (replaced.count !== 1) return false;
+          }
           await tx.availabilitySlot.create({
             data: { serviceId, startsAt, endsAt, createdById: user.id },
           });
@@ -105,8 +179,8 @@ export async function manageClinic(_previous: string, form: FormData) {
         },
         { isolationLevel: "Serializable" },
       );
-      if (!created)
-        return "The service is unavailable or the time overlaps an existing slot.";
+      if (!saved)
+        return "Choose an open future slot and a time that does not overlap existing availability.";
     } else {
       return "Choose a supported action.";
     }
