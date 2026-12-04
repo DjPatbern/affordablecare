@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { SearchIcon } from "@/components/icons";
 import { ServiceCard } from "@/components/service-card";
 import { PageContainer } from "@/components/ui/page-container";
@@ -13,7 +14,29 @@ export default async function ServicesPage({
   searchParams,
 }: PageProps<"/services">) {
   const params = await searchParams;
-  const services = await loadServices();
+  await connection();
+  const services = await loadServices().catch((error: unknown) => {
+    if (error instanceof Error && "code" in error && error.code === "P2021") {
+      console.warn("The service directory database schema is unavailable.");
+      return null;
+    }
+    throw error;
+  });
+  if (services === null) {
+    return (
+      <main className="section-space bg-canvas">
+        <PageContainer>
+          <h1 className="section-heading">
+            Services are temporarily unavailable
+          </h1>
+          <p className="section-copy">Please try again later.</p>
+          <Link href="/" className="text-link">
+            Return home
+          </Link>
+        </PageContainer>
+      </main>
+    );
+  }
   const query =
     typeof params.query === "string" ? params.query.trim().toLowerCase() : "";
   const category = typeof params.category === "string" ? params.category : "";

@@ -20,22 +20,23 @@ export const metadata = publicPageMetadata(
 
 async function FeaturedServices() {
   await connection();
+  let services;
   try {
-    const services = (await loadServices()).slice(0, 3);
-    if (!services.length) return <p>No services are currently listed.</p>;
-    return services.map((service) => (
-      <ServiceCard key={service.id} service={service} />
-    ));
+    services = await loadServices();
   } catch (error) {
     const code =
       error instanceof Error && "code" in error ? error.code : undefined;
-    console.error("Unable to load featured services.", { code });
+    console.warn("Unable to load featured services.", { code });
     return (
       <p>
         Featured services are temporarily unavailable. Please try again later.
       </p>
     );
   }
+  if (!services.length) return <p>No services are currently listed.</p>;
+  return services.slice(0, 3).map((service) => (
+    <ServiceCard key={service.id} service={service} />
+  ));
 }
 
 export default function HomePage() {
