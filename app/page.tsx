@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import {
   ArrowRightIcon,
   CalendarIcon,
@@ -18,11 +19,23 @@ export const metadata = publicPageMetadata(
 );
 
 async function FeaturedServices() {
-  const services = (await loadServices()).slice(0, 3);
-  if (!services.length) return <p>No services are currently listed.</p>;
-  return services.map((service) => (
-    <ServiceCard key={service.id} service={service} />
-  ));
+  await connection();
+  try {
+    const services = (await loadServices()).slice(0, 3);
+    if (!services.length) return <p>No services are currently listed.</p>;
+    return services.map((service) => (
+      <ServiceCard key={service.id} service={service} />
+    ));
+  } catch (error) {
+    const code =
+      error instanceof Error && "code" in error ? error.code : undefined;
+    console.error("Unable to load featured services.", { code });
+    return (
+      <p>
+        Featured services are temporarily unavailable. Please try again later.
+      </p>
+    );
+  }
 }
 
 export default function HomePage() {
