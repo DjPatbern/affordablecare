@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 
-export function AccountForm() {
+export function AccountForm({ provider = false }: { provider?: boolean }) {
   const [register, setRegister] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -19,7 +19,11 @@ export function AccountForm() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
+          body: JSON.stringify(
+            register
+              ? { ...data, accountType: provider ? "provider" : "patient" }
+              : data,
+          ),
         },
       );
       const result = await response.json();
@@ -27,6 +31,10 @@ export function AccountForm() {
         setError(
           typeof result.error === "string" ? result.error : "Please try again.",
         );
+        return;
+      }
+      if (result.data?.user?.role === "PROVIDER") {
+        window.location.replace("/provider");
         return;
       }
       // Start a fresh request so protected pages read the new session cookie.
@@ -49,7 +57,13 @@ export function AccountForm() {
   return (
     <form className="grid gap-4" onSubmit={submit}>
       <h1 className="section-heading">
-        {register ? "Create a patient account" : "Sign in"}
+        {register
+          ? provider
+            ? "Create a provider account"
+            : "Create a patient account"
+          : provider
+            ? "Provider sign in"
+            : "Sign in"}
       </h1>
       {register && (
         <label className="grid gap-2">
@@ -100,7 +114,11 @@ export function AccountForm() {
           setError("");
         }}
       >
-        {register ? "Use an existing account" : "Create a patient account"}
+        {register
+          ? "Use an existing account"
+          : provider
+            ? "Create a provider account"
+            : "Create a patient account"}
       </button>
       <Link href="/services" className="text-link">
         Browse services

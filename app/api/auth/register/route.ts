@@ -1,5 +1,4 @@
-﻿
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
@@ -13,65 +12,60 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json(
         { error: "Invalid JSON request body." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    if (
-      !body ||
-      typeof body !== "object" ||
-      Array.isArray(body)
-    ) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
         { error: "A valid JSON object is required." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const input = body as Record<string, unknown>;
+    const accountType = input.accountType ?? "patient";
+    if (accountType !== "patient" && accountType !== "provider") {
+      return NextResponse.json(
+        { error: "Choose a patient or provider account." },
+        { status: 400 },
+      );
+    }
 
-    const name =
-      typeof input.name === "string" ? input.name.trim() : "";
+    const name = typeof input.name === "string" ? input.name.trim() : "";
 
     const email =
-      typeof input.email === "string"
-        ? input.email.trim().toLowerCase()
-        : "";
+      typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
 
-    const password =
-      typeof input.password === "string" ? input.password : "";
+    const password = typeof input.password === "string" ? input.password : "";
 
-    const phone =
-      typeof input.phone === "string" ? input.phone.trim() : null;
+    const phone = typeof input.phone === "string" ? input.phone.trim() : null;
 
     if (name.length < 2 || name.length > 100) {
       return NextResponse.json(
         { error: "Name must be between 2 and 100 characters." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    if (
-      email.length > 254 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    ) {
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
         { error: "Please provide a valid email address." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
       return NextResponse.json(
         { error: "Use at least 8 characters and at most 72 UTF-8 bytes." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (phone && phone.length > 30) {
       return NextResponse.json(
         { error: "Phone number is too long." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -83,7 +77,7 @@ export async function POST(request: NextRequest) {
     if (existingUser) {
       return NextResponse.json(
         { error: "An account with this email already exists." },
-        { status: 409 }
+        { status: 409 },
       );
     }
 
@@ -95,7 +89,7 @@ export async function POST(request: NextRequest) {
         email,
         phone: phone || null,
         passwordHash,
-        role: "PATIENT",
+        role: accountType === "provider" ? "PROVIDER" : "PATIENT",
       },
       select: {
         id: true,
@@ -114,7 +108,7 @@ export async function POST(request: NextRequest) {
         data: { user },
         message: "Account created successfully.",
       },
-      { status: 201 }
+      { status: 201 },
     );
   } catch (error) {
     if (
@@ -125,7 +119,7 @@ export async function POST(request: NextRequest) {
     ) {
       return NextResponse.json(
         { error: "An account with this email already exists." },
-        { status: 409 }
+        { status: 409 },
       );
     }
 
@@ -133,7 +127,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(
       { error: "Unable to create your account." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
