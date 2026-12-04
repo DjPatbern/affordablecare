@@ -2,18 +2,18 @@ import Link from "next/link";
 import { SearchIcon } from "@/components/icons";
 import { ServiceCard } from "@/components/service-card";
 import { PageContainer } from "@/components/ui/page-container";
-import { services } from "@/lib/services";
+import { loadServices } from "@/lib/public-services";
 import { publicPageMetadata } from "@/lib/page-metadata";
 
 export const metadata = publicPageMetadata(
   "Find healthcare services",
-  "Preview the service directory and filter sample clinic listings by category and location.",
-  { index: false },
+  "Browse published clinic services by category and location.",
 );
 export default async function ServicesPage({
   searchParams,
 }: PageProps<"/services">) {
   const params = await searchParams;
+  const services = await loadServices();
   const query =
     typeof params.query === "string" ? params.query.trim().toLowerCase() : "";
   const category = typeof params.category === "string" ? params.category : "";
@@ -65,9 +65,11 @@ export default async function ServicesPage({
               className="min-h-12 rounded-control border border-border bg-white px-3 text-base outline-none focus:border-forest-700"
             >
               <option value="">All categories</option>
-              <option>Primary care</option>
-              <option>Diagnostics</option>
-              <option>Wellness</option>
+              {[...new Set(services.map((service) => service.category))]
+                .sort()
+                .map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
             </select>
           </label>
           <label className="grid gap-2 text-sm font-bold text-forest-950">
@@ -78,9 +80,11 @@ export default async function ServicesPage({
               className="min-h-12 rounded-control border border-border bg-white px-3 text-base outline-none focus:border-forest-700"
             >
               <option value="">All locations</option>
-              <option value="Lekki">Lekki</option>
-              <option value="Yaba">Yaba</option>
-              <option value="Ikeja">Ikeja</option>
+              {[...new Set(services.map((service) => service.clinic.location))]
+                .sort()
+                .map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
             </select>
           </label>
           <button type="submit" className="button button-primary">

@@ -7,17 +7,25 @@ import {
 } from "@/components/icons";
 import { ServiceCard } from "@/components/service-card";
 import { PageContainer } from "@/components/ui/page-container";
-import { getFeaturedServices } from "@/lib/services";
+import { Suspense } from "react";
+import { loadServices } from "@/lib/public-services";
 import { publicPageMetadata } from "@/lib/page-metadata";
 
 export const metadata = publicPageMetadata(
   "AffordableCare | Care within reach",
-  "Explore the AffordableCare preview and see how to compare clinic services, prices, and appointment options.",
+  "Compare clinic services, prices, and appointment options on AffordableCare.",
   { home: true },
 );
 
+async function FeaturedServices() {
+  const services = (await loadServices()).slice(0, 3);
+  if (!services.length) return <p>No services are currently listed.</p>;
+  return services.map((service) => (
+    <ServiceCard key={service.id} service={service} />
+  ));
+}
+
 export default function HomePage() {
-  const featuredServices = getFeaturedServices();
   return (
     <main>
       <section className="border-b border-border bg-canvas py-10 sm:py-14 lg:py-20">
@@ -72,21 +80,23 @@ export default function HomePage() {
               <SparkIcon className="absolute right-10 bottom-24 size-10 text-forest-700" />
               <div className="relative mx-auto mt-16 max-w-sm rotate-[-4deg] rounded-3xl bg-surface p-7 shadow-soft sm:mt-24 sm:p-9">
                 <span className="badge badge-available">
-                  Appointments available
+                  Explore clinic services
                 </span>
                 <p className="mt-8 font-display text-4xl leading-tight text-forest-950">
                   Your next step to feeling better.
                 </p>
                 <div className="mt-8 space-y-4 border-t border-border pt-6">
                   <div className="flex items-center justify-between gap-4">
-                    <span className="text-sm text-muted">
-                      General consultation
-                    </span>
-                    <strong className="text-forest-950">From ₦8,000</strong>
+                    <span className="text-sm text-muted">Clinic pricing</span>
+                    <strong className="text-forest-950">
+                      Compare listings
+                    </strong>
                   </div>
                   <div className="flex items-center justify-between gap-4">
                     <span className="text-sm text-muted">Next opening</span>
-                    <strong className="text-forest-950">Today, 2:30 PM</strong>
+                    <strong className="text-forest-950">
+                      Check availability
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -142,9 +152,9 @@ export default function HomePage() {
             </Link>
           </div>
           <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {featuredServices.map((service) => (
-              <ServiceCard key={service.id} service={service} />
-            ))}
+            <Suspense fallback={<p>Loading services…</p>}>
+              <FeaturedServices />
+            </Suspense>
           </div>
         </PageContainer>
       </section>

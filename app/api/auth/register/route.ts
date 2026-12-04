@@ -61,9 +61,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (password.length < 8 || password.length > 128) {
+    if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
       return NextResponse.json(
-        { error: "Password must be between 8 and 128 characters." },
+        { error: "Use at least 8 characters and at most 72 UTF-8 bytes." },
         { status: 400 }
       );
     }

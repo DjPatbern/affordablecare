@@ -203,6 +203,8 @@ export async function PATCH(
         where: {
           id: appointmentId,
           patientId: patient.id,
+          slotId: existing.slotId,
+          slot: { startsAt: { gt: new Date() } },
           status: {
             in: ["SCHEDULED", "CONFIRMED"],
           },

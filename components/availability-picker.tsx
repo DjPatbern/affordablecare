@@ -1,16 +1,64 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CalendarIcon } from "@/components/icons";
 import type { AvailabilitySlot } from "@/lib/services";
 export function AvailabilityPicker({
   slots,
   timezone,
+  serviceId,
+  initialSlot,
+  appointmentId,
 }: {
   slots: AvailabilitySlot[];
   timezone: string;
+  serviceId: string;
+  initialSlot?: string;
+  appointmentId?: string;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const router = useRouter();
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialSlot ?? null,
+  );
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
   const selected = slots.find((slot) => slot.id === selectedId);
+
+  async function book() {
+    if (!selected || pending) return;
+    setPending(true);
+    setError("");
+    try {
+      const response = await fetch(
+        appointmentId
+          ? `/api/appointments/${appointmentId}/reschedule`
+          : "/api/appointments",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ serviceId, slotId: selected.id }),
+        },
+      );
+      if (response.status === 401) {
+        router.push(
+          `/login?${new URLSearchParams({ service: serviceId, slot: selected.id })}`,
+        );
+        return;
+      }
+      const result = await response.json();
+      if (!response.ok) {
+        setError(result.error?.message ?? "Booking could not be completed.");
+        if (response.status === 409) router.refresh();
+        return;
+      }
+      router.push(appointmentId ? "/appointments" : "/appointments?booked=1");
+    } catch {
+      setError("The request failed. Check your appointments before retrying.");
+    } finally {
+      setPending(false);
+    }
+  }
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -29,6 +77,7 @@ export function AvailabilityPicker({
             key={slot.id}
             type="button"
             onClick={() => setSelectedId(slot.id)}
+            disabled={pending}
             aria-pressed={selectedId === slot.id}
             className={`min-h-16 rounded-control border p-3 text-left transition ${selectedId === slot.id ? "border-forest-800 bg-sage-100 ring-2 ring-forest-800/15" : "border-border bg-white hover:border-forest-700"}`}
           >
@@ -51,21 +100,32 @@ export function AvailabilityPicker({
             <button
               type="button"
               className="button button-primary"
-              onClick={() =>
-                window.alert(
-                  "Sign-in and booking API integration will be connected in issues #14 and #18.",
-                )
-              }
+              onClick={book}
+              disabled={pending}
             >
-              Continue to book
+              {pending
+                ? "Saving…"
+                : appointmentId
+                  ? "Confirm new time"
+                  : "Confirm appointment"}
             </button>
           </div>
         ) : (
           <p className="text-sm font-semibold text-muted">
-            Select a time to continue.
+            {slots.length
+              ? "Select a time to continue."
+              : "No upcoming times are available."}
           </p>
         )}
       </div>
+      {error && (
+        <p className="mt-3" role="alert">
+          {error}
+        </p>
+      )}
+      <Link href="/appointments" className="mt-3 text-link">
+        My appointments
+      </Link>
     </div>
   );
 }

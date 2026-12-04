@@ -9,26 +9,32 @@ import {
   ShieldIcon,
 } from "@/components/icons";
 import { PageContainer } from "@/components/ui/page-container";
-import { formatPrice, getService, services } from "@/lib/services";
+import { formatPrice } from "@/lib/services";
+import { loadServices } from "@/lib/public-services";
+import { cache } from "react";
 import { publicPageMetadata } from "@/lib/page-metadata";
-export function generateStaticParams() {
-  return services.map((service) => ({ serviceId: service.id }));
-}
+const getService = cache(async (id: string) => {
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))
+    return undefined;
+  return (await loadServices(id))[0];
+});
 export async function generateMetadata({
   params,
 }: PageProps<"/services/[serviceId]">): Promise<Metadata> {
   const { serviceId } = await params;
-  const service = getService(serviceId);
+  const service = await getService(serviceId);
   return service
-    ? publicPageMetadata(service.name, service.description, { index: false })
+    ? publicPageMetadata(service.name, service.description)
     : { title: "Service not found", robots: { index: false } };
 }
 export default async function ServiceDetailPage({
   params,
+  searchParams,
 }: PageProps<"/services/[serviceId]">) {
   const { serviceId } = await params;
-  const service = getService(serviceId);
+  const service = await getService(serviceId);
   if (!service) notFound();
+  const { slot, reschedule } = await searchParams;
   return (
     <main className="bg-canvas py-8 sm:py-12 lg:py-16">
       <PageContainer>
@@ -79,7 +85,7 @@ export default async function ServiceDetailPage({
                 id="clinic-heading"
                 className="mt-2 text-2xl font-extrabold text-forest-950"
               >
-                {service.clinic.name}
+                <Link className="text-link" href={`/clinics/${service.clinic.id}`}>{service.clinic.name}</Link>
               </h2>
               <p className="mt-4 flex items-start gap-3 leading-7 text-muted">
                 <LocationIcon className="mt-1 size-5 shrink-0 text-forest-700" />
@@ -98,6 +104,14 @@ export default async function ServiceDetailPage({
           </div>
           <aside className="min-w-0 rounded-feature border border-border bg-surface p-6 shadow-soft sm:p-8 lg:sticky lg:top-28">
             <AvailabilityPicker
+              appointmentId={
+                typeof reschedule === "string" &&
+                /^[\da-f-]{36}$/i.test(reschedule)
+                  ? reschedule
+                  : undefined
+              }
+              serviceId={service.id}
+              initialSlot={typeof slot === "string" ? slot : undefined}
               slots={service.availability}
               timezone={service.clinic.timezone}
             />

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -11,6 +12,7 @@ const allowedStatuses = [
 ] as const;
 
 export async function GET(request: Request) {
+  await connection();
   try {
     // 1. Authenticate the current user.
     const provider = await getCurrentUser();
@@ -25,7 +27,7 @@ export async function GET(request: Request) {
           },
           meta: null,
         },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
@@ -40,7 +42,7 @@ export async function GET(request: Request) {
           },
           meta: null,
         },
-        { status: 403 }
+        { status: 403 },
       );
     }
 
@@ -61,7 +63,7 @@ export async function GET(request: Request) {
           },
           meta: null,
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -81,19 +83,18 @@ export async function GET(request: Request) {
           data: null,
           error: {
             code: "INVALID_PAGINATION",
-            message: "Page must be positive and limit must be between 1 and 50.",
+            message:
+              "Page must be positive and limit must be between 1 and 50.",
           },
           meta: null,
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (
       status !== null &&
-      !allowedStatuses.includes(
-        status as (typeof allowedStatuses)[number]
-      )
+      !allowedStatuses.includes(status as (typeof allowedStatuses)[number])
     ) {
       return NextResponse.json(
         {
@@ -104,7 +105,7 @@ export async function GET(request: Request) {
           },
           meta: null,
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -119,9 +120,7 @@ export async function GET(request: Request) {
           },
         },
       },
-      ...(status
-        ? { status: status as (typeof allowedStatuses)[number] }
-        : {}),
+      ...(status ? { status: status as (typeof allowedStatuses)[number] } : {}),
     };
 
     // 5. Retrieve appointments and total count.
@@ -150,6 +149,7 @@ export async function GET(request: Request) {
                 select: {
                   id: true,
                   name: true,
+                  timezone: true,
                 },
               },
             },
@@ -181,7 +181,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error(
       "GET /api/provider/appointments failed:",
-      error instanceof Error ? error.message : "Unknown error"
+      error instanceof Error ? error.message : "Unknown error",
     );
 
     return NextResponse.json(
@@ -193,7 +193,7 @@ export async function GET(request: Request) {
         },
         meta: null,
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

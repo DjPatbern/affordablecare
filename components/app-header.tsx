@@ -6,7 +6,7 @@ import { PageContainer } from "@/components/ui/page-container";
 const navigation = [
   { href: "/services", label: "Find care" },
   { href: "/#how-it-works", label: "How it works" },
-  { href: "/services?category=Wellness", label: "Wellness" },
+  { href: "/appointments", label: "Appointments" },
 ];
 export function AppHeader() {
   const [isOpen, setIsOpen] = useState(false);
