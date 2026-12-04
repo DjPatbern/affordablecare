@@ -10,6 +10,9 @@ export const metadata = publicPageMetadata(
   "Find healthcare services",
   "Browse published clinic services by category and location.",
 );
+
+const pageSize = 10;
+
 export default async function ServicesPage({
   searchParams,
 }: PageProps<"/services">) {
@@ -37,8 +40,8 @@ export default async function ServicesPage({
       </main>
     );
   }
-  const query =
-    typeof params.query === "string" ? params.query.trim().toLowerCase() : "";
+  const search = typeof params.query === "string" ? params.query.trim() : "";
+  const query = search.toLowerCase();
   const category = typeof params.category === "string" ? params.category : "";
   const location = typeof params.location === "string" ? params.location : "";
   const filteredServices = services.filter(
@@ -50,6 +53,25 @@ export default async function ServicesPage({
       (!category || service.category === category) &&
       (!location || service.clinic.location.includes(location)),
   );
+  const total = filteredServices.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const requestedPage =
+    typeof params.page === "string" ? Number(params.page) : 1;
+  const page = Number.isSafeInteger(requestedPage)
+    ? Math.min(pageCount, Math.max(1, requestedPage))
+    : 1;
+  const offset = (page - 1) * pageSize;
+  const pageServices = filteredServices.slice(offset, offset + pageSize);
+
+  function pageHref(target: number) {
+    const filters = new URLSearchParams();
+    if (search) filters.set("query", search);
+    if (category) filters.set("category", category);
+    if (location) filters.set("location", location);
+    filters.set("page", String(target));
+    return `/services?${filters}#service-results`;
+  }
+
   return (
     <main className="section-space bg-canvas">
       <PageContainer>
@@ -114,10 +136,14 @@ export default async function ServicesPage({
             Apply filters
           </button>
         </form>
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+        <div
+          id="service-results"
+          className="mt-8 flex flex-wrap items-center justify-between gap-4"
+        >
           <p className="font-bold text-forest-950" aria-live="polite">
-            {filteredServices.length}{" "}
-            {filteredServices.length === 1 ? "service" : "services"} found
+            {total > 0
+              ? `Showing ${offset + 1}–${offset + pageServices.length} of ${total} ${total === 1 ? "service" : "services"}`
+              : "0 services found"}
           </p>
           {(query || category || location) && (
             <Link href="/services" className="text-link text-sm">
@@ -125,9 +151,9 @@ export default async function ServicesPage({
             </Link>
           )}
         </div>
-        {filteredServices.length > 0 ? (
+        {pageServices.length > 0 ? (
           <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filteredServices.map((service) => (
+            {pageServices.map((service) => (
               <ServiceCard key={service.id} service={service} />
             ))}
           </div>
@@ -144,6 +170,32 @@ export default async function ServicesPage({
               Reset filters
             </Link>
           </div>
+        )}
+        {pageCount > 1 && (
+          <nav
+            aria-label="Service results pages"
+            className="mt-8 flex flex-wrap items-center justify-center gap-4"
+          >
+            {page > 1 && (
+              <Link
+                href={pageHref(page - 1)}
+                className="button button-secondary"
+              >
+                Previous
+              </Link>
+            )}
+            <p className="text-sm font-bold text-forest-950">
+              Page {page} of {pageCount}
+            </p>
+            {page < pageCount && (
+              <Link
+                href={pageHref(page + 1)}
+                className="button button-secondary"
+              >
+                Next
+              </Link>
+            )}
+          </nav>
         )}
       </PageContainer>
     </main>
