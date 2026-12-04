@@ -2,10 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 export function AccountForm() {
-  const router = useRouter();
   const [register, setRegister] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -31,17 +29,16 @@ export function AccountForm() {
         );
         return;
       }
-      const service = new URLSearchParams(window.location.search).get(
-        "service",
-      );
-      const slot = new URLSearchParams(window.location.search).get("slot");
+      // Start a fresh request so protected pages read the new session cookie.
+      const params = new URLSearchParams(window.location.search);
+      const service = params.get("service");
+      const slot = params.get("slot");
       if (service && /^[\da-f-]{36}$/i.test(service)) {
-        router.replace(
-          `/services/${service}?${new URLSearchParams(slot ? { slot } : {})}`,
-        );
+        const query = slot ? `?${new URLSearchParams({ slot })}` : "";
+        window.location.replace(`/services/${service}${query}`);
         return;
       }
-      router.replace("/appointments");
+      window.location.replace("/appointments");
     } catch {
       setError("The request failed. Please try again.");
     } finally {
